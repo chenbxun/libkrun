@@ -259,6 +259,11 @@ impl ContextConfig {
         }
     }
 
+    #[cfg(feature = "blk")]
+    fn has_root_block_cfg(&self) -> bool {
+        self.root_block_cfg.is_some()
+    }
+
     fn set_net_cfg(&mut self, net_cfg: NetworkConfig) {
         self.net_cfg = net_cfg;
     }
@@ -1750,10 +1755,22 @@ pub extern "C" fn krun_start_enter(ctx_id: u32) -> i32 {
         return -libc::EINVAL;
     }
 
+    // Build kernel cmdline based on whether we're using block device or virtiofs for rootfs
+    #[cfg(feature = "blk")]
+    let kernel_cmdline_base = if ctx_cfg.has_root_block_cfg() {
+        // Use block device as rootfs
+        "reboot=k panic=-1 panic_print=0 nomodule console=hvc0 root=/dev/vda rw quiet no-kvmapf"
+    } else {
+        DEFAULT_KERNEL_CMDLINE
+    };
+
+    #[cfg(not(feature = "blk"))]
+    let kernel_cmdline_base = DEFAULT_KERNEL_CMDLINE;
+
     let boot_source = BootSourceConfig {
         kernel_cmdline_prolog: Some(format!(
             "{} init={} {} {} {} {}",
-            DEFAULT_KERNEL_CMDLINE,
+            kernel_cmdline_base,
             INIT_PATH,
             ctx_cfg.get_exec_path(),
             ctx_cfg.get_workdir(),

@@ -1267,5 +1267,12 @@ int main(int argc, char **argv)
         }
     }
 
+    // Flush all dirty pages to disk before the VM exits.
+    // Without this, data written by the workload may be lost because
+    // libkrun terminates the VM as soon as init (PID 1) exits, and any
+    // pages still in the guest page-cache never reach the virtio-blk
+    // backing store on the host.
+    sync();
+
     return 0;
 }
